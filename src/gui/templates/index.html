@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>TikTok Comment Bot</title>
+  <style>
+    :root {
+      --bg: #0f0f0f; --surface: #161823; --surface2: #1e1e2e; --border: #2f2f3a;
+      --text: #f1f1f2; --muted: #8a8b91; --accent: #fe2c55; --accent2: #25f4ee;
+      --ok: #00c896; --warn: #ffb020; --radius: 14px;
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --mono: ui-monospace, "SF Mono", monospace;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: var(--font); background: var(--bg); color: var(--text); min-height: 100vh; }
+    .glow { position: fixed; inset: 0; pointer-events: none; z-index: 0;
+      background: radial-gradient(ellipse 600px 400px at 10% 0%, rgba(254,44,85,.12), transparent),
+                  radial-gradient(ellipse 500px 350px at 90% 10%, rgba(37,244,238,.08), transparent); }
+    .wrap { position: relative; z-index: 1; max-width: 960px; margin: 0 auto; padding: 24px 18px 48px; }
+    header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 24px; }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .logo { width: 44px; height: 44px; border-radius: 12px; background: linear-gradient(135deg, var(--accent), #ff6b8a);
+      display: grid; place-items: center; font-size: 20px; }
+    h1 { font-size: 1.35rem; font-weight: 700; }
+    .sub { color: var(--muted); font-size: .85rem; margin-top: 2px; }
+    .badge { display: inline-flex; align-items: center; gap: 8px; padding: 7px 13px; border-radius: 999px;
+      font-size: .8rem; font-weight: 600; border: 1px solid var(--border); background: var(--surface); }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+    .badge.running .dot { background: var(--ok); animation: pulse 1.5s infinite; }
+    .badge.ready .dot { background: var(--ok); }
+    .badge.setup .dot { background: var(--warn); }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+
+    .setup-card { background: var(--surface); border: 1px solid rgba(37,244,238,.25); border-radius: var(--radius);
+      padding: 22px; margin-bottom: 20px; }
+    .setup-card.done { border-color: rgba(0,200,150,.3); }
+    .setup-title { font-size: 1.05rem; font-weight: 700; margin-bottom: 6px; }
+    .setup-desc { color: var(--muted); font-size: .88rem; line-height: 1.55; margin-bottom: 18px; }
+    .steps { display: grid; gap: 12px; margin-bottom: 18px; }
+    .step { display: flex; gap: 14px; align-items: flex-start; padding: 14px; background: var(--surface2);
+      border-radius: 10px; border: 1px solid var(--border); }
+    .step-num { width: 28px; height: 28px; border-radius: 50%; background: var(--border); display: grid;
+      place-items: center; font-size: .82rem; font-weight: 700; flex-shrink: 0; }
+    .step.done .step-num { background: var(--ok); color: #000; }
+    .step-body { flex: 1; }
+    .step-body strong { display: block; margin-bottom: 4px; font-size: .92rem; }
+    .step-body p { color: var(--muted); font-size: .84rem; line-height: 1.5; }
+    code { background: #0a0a0c; padding: 2px 7px; border-radius: 5px; font-size: .82rem; font-family: var(--mono); }
+
+    .login-status { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
+    .status-pill { padding: 8px 14px; border-radius: 999px; font-size: .82rem; font-weight: 600;
+      border: 1px solid var(--border); background: var(--surface2); }
+    .status-pill.ok { border-color: rgba(0,200,150,.4); color: var(--ok); }
+    .status-pill.bad { border-color: rgba(254,44,85,.4); color: var(--accent); }
+
+    .btn-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    button { font-family: inherit; cursor: pointer; border: none; border-radius: 10px; padding: 12px 22px;
+      font-size: .95rem; font-weight: 600; }
+    button:disabled { opacity: .4; cursor: not-allowed; }
+    .btn-check { background: linear-gradient(135deg, var(--accent2), #1dd4c7); color: #000; min-width: 180px; }
+    .btn-open { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+    .btn-start { background: linear-gradient(135deg, var(--accent), #ff5080); color: #fff; min-width: 140px; }
+    .btn-stop { background: var(--surface2); color: var(--text); border: 1px solid var(--border); min-width: 100px; }
+    .btn-ghost { background: transparent; color: var(--muted); border: 1px solid var(--border); padding: 8px 14px; font-size: .82rem; }
+
+    .control-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 20px; margin-bottom: 18px; }
+    .control-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 14px; }
+    .now-box { background: #0a0a0c; border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
+    .now-label { color: var(--muted); font-size: .75rem; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 6px; }
+    .now-text { font-size: .95rem; line-height: 1.5; }
+    .progress-wrap { margin-top: 12px; }
+    .progress-bar { height: 6px; background: var(--border); border-radius: 99px; overflow: hidden; }
+    .progress-fill { height: 100%; background: linear-gradient(90deg, var(--accent2), var(--accent)); transition: width .4s; }
+    .progress-label { display: flex; justify-content: space-between; font-size: .78rem; color: var(--muted); margin-top: 6px; }
+
+    .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 16px; }
+    @media (max-width: 700px) { .grid { grid-template-columns: 1fr; } }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 18px; }
+    .card-label { color: var(--muted); font-size: .75rem; text-transform: uppercase; letter-spacing: .05em; }
+    .card-value { font-size: 1.5rem; font-weight: 700; margin-top: 4px; }
+    .card-hint { color: var(--muted); font-size: .78rem; margin-top: 3px; }
+
+    .panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+    .panel-head { padding: 12px 16px; border-bottom: 1px solid var(--border); font-weight: 600; font-size: .9rem;
+      display: flex; justify-content: space-between; align-items: center; }
+    .panel-body { max-height: 400px; overflow-y: auto; }
+    #log { font-family: var(--mono); font-size: .76rem; line-height: 1.55; padding: 12px 14px; background: #0a0a0c; min-height: 320px; }
+    .log-line { display: flex; gap: 8px; padding: 2px 0; }
+    .log-time { color: #555; flex-shrink: 0; }
+    .log-msg { color: #c5c5cc; word-break: break-word; }
+    .timeline-item { padding: 12px 16px; border-bottom: 1px solid var(--border); font-size: .84rem; }
+    .tl-head { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+    .tl-title { font-weight: 600; color: var(--accent2); }
+    .tl-time { color: var(--muted); font-size: .75rem; }
+    .tl-comment { margin: 4px 0; }
+    .tl-reply { color: var(--muted); font-size: .8rem; border-left: 2px solid var(--accent); padding-left: 8px; margin-top: 6px; }
+    .empty { padding: 28px; text-align: center; color: var(--muted); font-size: .86rem; }
+    .hidden { display: none !important; }
+    .toast { position: fixed; bottom: 20px; right: 20px; z-index: 99; background: var(--surface2);
+      border: 1px solid var(--border); padding: 12px 16px; border-radius: 10px; font-size: .86rem;
+      transform: translateY(60px); opacity: 0; transition: .25s; max-width: 360px; }
+    .toast.show { transform: translateY(0); opacity: 1; }
+    .msg-box { padding: 10px 14px; border-radius: 8px; font-size: .86rem; margin-top: 12px;
+      background: rgba(37,244,238,.08); border: 1px solid rgba(37,244,238,.2); color: #b8e8e6; }
+  </style>
+</head>
+<body>
+  <div class="glow"></div>
+  <div class="wrap">
+    <header>
+      <div class="brand">
+        <div class="logo">🤖</div>
+        <div>
+          <h1>TikTok Comment Bot</h1>
+          <p class="sub">Chrome thật · Điều khiển từ web</p>
+        </div>
+      </div>
+      <div id="statusBadge" class="badge setup"><span class="dot"></span><span id="statusText">Chưa setup</span></div>
+    </header>
+
+    <!-- SETUP -->
+    <div id="setupCard" class="setup-card">
+      <div class="setup-title">🔐 Thiết lập lần đầu</div>
+      <div class="setup-desc">
+        Bot dùng <strong>Chrome thật</strong> trên máy bạn. Khi đang login, dashboard <strong>không đụng Chrome</strong> —
+        chỉ kiểm tra khi bạn bấm <strong>Kiểm tra đăng nhập</strong>.
+      </div>
+
+      <div class="steps">
+        <div class="step" id="step1">
+          <div class="step-num">1</div>
+          <div class="step-body">
+            <strong>Mở Chrome</strong>
+            <p>Chạy trong Terminal: <code>bash scripts/start_chrome.sh</code></p>
+          </div>
+        </div>
+        <div class="step" id="step2">
+          <div class="step-num">2</div>
+          <div class="step-body">
+            <strong>Đăng nhập TikTok + ChatGPT</strong>
+            <p>Quét QR TikTok. Mở tab <code>chatgpt.com</code> và login. Làm từ từ — bot chờ bạn.</p>
+          </div>
+        </div>
+        <div class="step" id="step3">
+          <div class="step-num">3</div>
+          <div class="step-body">
+            <strong>Kiểm tra &amp; bắt đầu</strong>
+            <p>Login xong bấm nút bên dưới. Web check session → bật nút Bắt đầu bot.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="login-status" id="loginStatus">
+        <span class="status-pill bad" id="pillChrome">Chrome: ?</span>
+        <span class="status-pill bad" id="pillTiktok">TikTok: ?</span>
+        <span class="status-pill bad" id="pillChatgpt">ChatGPT: ?</span>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn-open" id="btnOpenLogin">Mở trang đăng nhập</button>
+        <button class="btn-check" id="btnCheckLogin">✓ Kiểm tra đăng nhập</button>
+        <button class="btn-ghost" id="btnResetSetup">Reset setup</button>
+      </div>
+      <div class="msg-box" id="loginMessage">Chưa kiểm tra — mở Chrome và login trước</div>
+    </div>
+
+    <!-- CONTROL -->
+    <div class="control-card">
+      <div class="control-row">
+        <button id="btnStart" class="btn-start" disabled>▶ Bắt đầu bot</button>
+        <button id="btnStop" class="btn-stop" disabled>⏹ Dừng</button>
+      </div>
+      <div class="now-box">
+        <div class="now-label">Trạng thái</div>
+        <div class="now-text" id="nowAction">Hoàn thành setup và kiểm tra đăng nhập trước khi chạy bot.</div>
+      </div>
+      <div class="progress-wrap">
+        <div class="progress-bar"><div class="progress-fill" id="progressFill" style="width:0%"></div></div>
+        <div class="progress-label"><span>Reply hôm nay</span><span id="progressLabel">0 / 20</span></div>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <div class="card-label">Reply hôm nay</div>
+        <div class="card-value"><span id="repliesToday">0</span> / <span id="dailyLimit">20</span></div>
+        <div class="card-hint">Nick 1</div>
+      </div>
+      <div class="card">
+        <div class="card-label">Site quảng bá</div>
+        <div class="card-value" style="font-size:1rem" id="productSite">—</div>
+      </div>
+      <div class="card">
+        <div class="card-label">Setup</div>
+        <div class="card-value" style="font-size:1rem" id="setupStatus">Chưa</div>
+        <div class="card-hint" id="setupAt"></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <span>📋 Log</span>
+        <div style="display:flex;gap:8px">
+          <button class="btn-ghost" id="btnResetData">Xóa log + data</button>
+          <button class="btn-ghost" id="btnClearLog">Xóa log màn hình</button>
+        </div>
+      </div>
+      <div class="panel-body"><div id="log"></div></div>
+    </div>
+  </div>
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const $ = s => document.querySelector(s);
+    const logEl = $("#log");
+    const seenLogs = new Set();
+    let checking = false;
+
+    function toast(msg) {
+      const t = $("#toast");
+      t.textContent = msg;
+      t.classList.add("show");
+      setTimeout(() => t.classList.remove("show"), 4000);
+    }
+    function esc(s) {
+      return String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+    }
+
+    function appendLog(entry) {
+      const key = entry.time + entry.message;
+      if (seenLogs.has(key)) return;
+      seenLogs.add(key);
+      const line = document.createElement("div");
+      line.className = "log-line";
+      line.innerHTML = `<span class="log-time">${entry.time}</span><span class="log-msg">${esc(entry.message)}</span>`;
+      logEl.appendChild(line);
+      logEl.scrollTop = logEl.scrollHeight;
+    }
+
+    function setPill(el, ok, label) {
+      el.textContent = label;
+      if (ok === null || ok === undefined) {
+        el.className = "status-pill";
+        return;
+      }
+      el.className = "status-pill " + (ok ? "ok" : "bad");
+    }
+
+    function updateLoginUI(login, setupComplete) {
+      const chromeOk = login?.chrome_online;
+      const tiktokOk = login?.tiktok?.logged_in;
+      const chatgptOk = login?.chatgpt?.logged_in;
+
+      setPill($("#pillChrome"), chromeOk, chromeOk ? "Chrome: ✅ đang chạy" : (chromeOk === false ? "Chrome: ❌ chưa chạy" : "Chrome: ?"));
+      setPill($("#pillTiktok"), tiktokOk, tiktokOk === true ? "TikTok: ✅ đã login" : (tiktokOk === false ? "TikTok: ❌ chưa login" : "TikTok: ? (bấm Kiểm tra)"));
+      setPill($("#pillChatgpt"), chatgptOk, chatgptOk === true ? "ChatGPT: ✅ đã login" : (chatgptOk === false ? "ChatGPT: ❌ chưa login" : "ChatGPT: ? (bấm Kiểm tra)"));
+
+      $("#loginMessage").textContent = login?.message || "Chưa kiểm tra";
+      $("#step1").classList.toggle("done", chromeOk);
+      $("#step2").classList.toggle("done", tiktokOk && chatgptOk);
+      $("#step3").classList.toggle("done", setupComplete);
+
+      const setupCard = $("#setupCard");
+      setupCard.classList.toggle("done", setupComplete);
+      if (setupComplete) {
+        setupCard.querySelector(".setup-title").textContent = "✅ Đã setup — sẵn sàng chạy";
+      }
+    }
+
+    function updateStatus(d) {
+      const login = d.login || {};
+      updateLoginUI(login, d.setup_complete);
+
+      $("#repliesToday").textContent = d.replies_today ?? 0;
+      $("#dailyLimit").textContent = d.daily_limit ?? 20;
+      if (d.product) $("#productSite").textContent = d.product;
+      $("#setupStatus").textContent = d.setup_complete ? "✅ Xong" : "Chưa";
+      $("#setupAt").textContent = d.setup_at ? "Lúc " + d.setup_at.slice(0, 16).replace("T", " ") : "";
+
+      const limit = d.daily_limit || 20;
+      const pct = Math.min(100, ((d.replies_today || 0) / limit) * 100);
+      $("#progressFill").style.width = pct + "%";
+      $("#progressLabel").textContent = (d.replies_today || 0) + " / " + limit;
+
+      const canStart = d.can_start && !d.running;
+      $("#btnStart").disabled = !canStart || d.running;
+      $("#btnStop").disabled = !d.running;
+
+      const badge = $("#statusBadge");
+      if (d.running) {
+        badge.className = "badge running";
+        if (d.phase === "waiting_verify") {
+          $("#statusText").textContent = "Chờ captcha";
+          $("#nowAction").innerHTML = "<strong>⏸ TikTok bắt xác minh</strong><br><span style='color:var(--muted)'>Làm captcha trong Chrome — bot đang chờ, không đụng gì</span>";
+        } else {
+          $("#statusText").textContent = "Đang chạy";
+          $("#nowAction").textContent = d.message || "Bot đang tìm video & reply comment...";
+        }
+      } else if (d.setup_complete && login.ready) {
+        badge.className = "badge ready";
+        $("#statusText").textContent = "Sẵn sàng";
+        $("#nowAction").textContent = "Bấm ▶ Bắt đầu bot để chạy.";
+      } else {
+        badge.className = "badge setup";
+        $("#statusText").textContent = "Chưa setup";
+        $("#nowAction").textContent = login.message || "Hoàn thành setup trước khi chạy bot.";
+      }
+    }
+
+    async function refreshStatus() {
+      try {
+        const r = await fetch("/api/status");
+        updateStatus(await r.json());
+      } catch (_) {}
+    }
+
+    $("#btnOpenLogin").onclick = async () => {
+      const r = await fetch("/api/login/open", { method: "POST" });
+      const d = await r.json();
+      toast(d.message || (d.ok ? "Đã mở trang login" : "Lỗi"));
+      if (!r.ok) return;
+      setTimeout(refreshStatus, 2000);
+    };
+
+    $("#btnCheckLogin").onclick = async () => {
+      if (checking) return;
+      checking = true;
+      $("#btnCheckLogin").disabled = true;
+      $("#btnCheckLogin").textContent = "Đang kiểm tra...";
+      try {
+        const r = await fetch("/api/login/check", { method: "POST" });
+        const d = await r.json();
+        if (!r.ok) { toast(d.detail || "Lỗi kiểm tra"); return; }
+        toast(d.message);
+        updateLoginUI(d, d.setup_complete);
+        refreshStatus();
+      } finally {
+        checking = false;
+        $("#btnCheckLogin").disabled = false;
+        $("#btnCheckLogin").textContent = "✓ Kiểm tra đăng nhập";
+      }
+    };
+
+    $("#btnResetSetup").onclick = async () => {
+      if (!confirm("Reset setup? Bạn sẽ cần login và kiểm tra lại.")) return;
+      await fetch("/api/login/reset", { method: "POST" });
+      toast("Đã reset setup");
+      refreshStatus();
+    };
+
+    $("#btnStart").onclick = async () => {
+      const r = await fetch("/api/start", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ignore_active_hours: true }),
+      });
+      const d = await r.json();
+      if (!r.ok) { toast(d.detail || "Không start được"); return; }
+      toast("Bot đã bắt đầu!");
+      refreshStatus();
+    };
+
+    $("#btnStop").onclick = async () => {
+      await fetch("/api/stop", { method: "POST" });
+      toast("Đang dừng...");
+      setTimeout(refreshStatus, 600);
+    };
+
+    $("#btnResetData").onclick = async () => {
+      if (!confirm("Xóa log + catalog + state? Giữ Chrome login — bot chạy lại từ đầu.")) return;
+      const r = await fetch("/api/reset-data", { method: "POST" });
+      const d = await r.json();
+      if (!r.ok) { toast(d.detail || "Không xóa được"); return; }
+      logEl.innerHTML = "";
+      seenLogs.clear();
+      toast("Đã xóa log + data (Chrome giữ nguyên)");
+      refreshStatus();
+    };
+
+    $("#btnClearLog").onclick = async () => {
+      logEl.innerHTML = "";
+      seenLogs.clear();
+      await fetch("/api/logs/clear", { method: "POST" });
+    };
+
+    function connectSSE() {
+      const es = new EventSource("/api/logs/stream");
+      es.onmessage = e => { try { appendLog(JSON.parse(e.data)); } catch (_) {} };
+      es.onerror = () => { es.close(); setTimeout(connectSSE, 3000); };
+    }
+
+    fetch("/api/logs").then(r => r.json()).then(d => d.logs.forEach(appendLog));
+    connectSSE();
+    refreshStatus();
+    setInterval(refreshStatus, 4000);
+  </script>
+</body>
+</html>
